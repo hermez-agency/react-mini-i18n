@@ -1,5 +1,7 @@
 # react-mini-i18n
 
+[![CI](https://github.com/hermez-agency/react-mini-i18n/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hermez-agency/react-mini-i18n/actions/workflows/ci.yml)
+
 Translation for React, cut down to the essentials: a `key → text` dictionary, a
 function, a component. No file format imposed, no loader, no configuration — you
 hand it an object, it looks things up.
