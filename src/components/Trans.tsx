@@ -1,24 +1,39 @@
-import { ReactNode, useSyncExternalStore } from "react"
+import { ReactElement, ReactNode, useSyncExternalStore } from "react"
 import useTranslationContext from "@/provider/useTranslationContext"
 import translate, {
   getTranslations,
   subscribeTranslations,
 } from "@/translate"
 import { escapeParams } from "@/escapeHtml"
+import { parseComponents } from "@/parseComponents"
 
 export interface TransPropsInterface {
   params?: Record<string, any>
   children?: ReactNode | string
   className?: string
+  /** Elements that replace the named tags of the translation. */
+  components?: Record<string, ReactElement>
 }
 
-export function Trans({ children, params, className }: TransPropsInterface) {
+export function Trans({
+  children,
+  params,
+  className,
+  components,
+}: TransPropsInterface) {
   const translateContext = useTranslationContext()
   // Re-render when the dictionary singleton changes (setTranslation, addTrans).
   useSyncExternalStore(subscribeTranslations, getTranslations, getTranslations)
   if (!children) return
 
   const trans = translateContext ? translateContext.translate : translate
+
+  // Named tags become React elements: the text is rendered by React, not as
+  // HTML, so nothing is escaped here.
+  if (components) {
+    const content = parseComponents(trans(children as string, params), components)
+    return className ? <span className={className}>{content}</span> : <>{content}</>
+  }
 
   // Params are escaped before being injected into markup: only the dictionary
   // may bring HTML, a value coming from a user is always rendered as text.

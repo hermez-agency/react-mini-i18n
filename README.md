@@ -50,6 +50,21 @@ as-is.
 </Trans>
 ```
 
+To put a React component in a sentence (a `<Link>`, a button with `onClick`…),
+name the tags in the translation and pass the elements in `components`. The
+content of the tag becomes the children of the element. This is an alternative
+to the HTML rendering and is safer: the text is rendered by React, so params
+are never interpreted as markup.
+
+```tsx
+setTranslation({ terms: "Accept <terms>the terms</terms>" })
+
+<Trans components={{ terms: <Link to="/terms" /> }}>terms</Trans>
+```
+
+A tag with no matching component (or never closed) is rendered as text. Tags
+may be nested one in another; self-closing tags are not supported.
+
 ### Filling the dictionary
 
 ```ts

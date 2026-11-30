@@ -116,4 +116,51 @@ describe("Trans", () => {
     )
     expect(screen.getByText("From the context")).toBeInTheDocument()
   })
+
+  describe("components", () => {
+    it("replaces a named tag by the component, its content as children", () => {
+      setTranslation({ terms: "Accept <terms>the terms</terms> now" })
+      const { container } = render(
+        <Trans components={{ terms: <a href="/terms" /> }}>terms</Trans>
+      )
+      const link = screen.getByRole("link", { name: "the terms" })
+      expect(link).toHaveAttribute("href", "/terms")
+      expect(container).toHaveTextContent("Accept the terms now")
+    })
+
+    it("handles a component nested in another one", () => {
+      setTranslation({ nested: "<b>Read <i>this</i> first</b>" })
+      const { container } = render(
+        <Trans components={{ b: <strong />, i: <em /> }}>nested</Trans>
+      )
+      expect(container.querySelector("strong > em")).toHaveTextContent("this")
+      expect(container).toHaveTextContent("Read this first")
+    })
+
+    it("renders an unknown tag as text", () => {
+      setTranslation({ unknown: "A <foo>b</foo> c" })
+      const { container } = render(
+        <Trans components={{ bar: <strong /> }}>unknown</Trans>
+      )
+      expect(container).toHaveTextContent("A <foo>b</foo> c")
+      expect(container.querySelector("strong")).toBeNull()
+    })
+
+    it("interpolates params and never injects them as markup", () => {
+      setTranslation({ hi: "<b>Hi {{name}}</b>" })
+      const { container } = render(
+        <Trans params={{ name: "<i>Sam</i>" }} components={{ b: <strong /> }}>
+          hi
+        </Trans>
+      )
+      expect(container.querySelector("i")).toBeNull()
+      expect(container).toHaveTextContent("Hi <i>Sam</i>")
+    })
+
+    it("keeps the existing rendering without the prop", () => {
+      setTranslation({ bold: "<b>Terms</b>" })
+      const { container } = render(<Trans>bold</Trans>)
+      expect(container.querySelector("b")).toHaveTextContent("Terms")
+    })
+  })
 })
