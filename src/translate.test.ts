@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import translate, {
   addTrans,
   getTranslations,
+  setMissingKeyHandler,
   setTranslation,
 } from "@/translate"
 import { hasTranslation } from "@/hasTranslation"
@@ -44,6 +45,52 @@ describe("translate", () => {
     setTranslation({ a: "A" })
     addTrans("b", "B")
     expect(getTranslations()).toEqual({ a: "A", b: "B" })
+  })
+})
+
+describe("setMissingKeyHandler", () => {
+  beforeEach(() => {
+    setTranslation({ hello: "Hello" })
+  })
+
+  afterEach(() => {
+    setMissingKeyHandler(undefined)
+  })
+
+  it("calls the handler with the key and the params of a missing key", () => {
+    const handler = vi.fn()
+    setMissingKeyHandler(handler)
+    const params = { name: "Sam" }
+
+    expect(translate("Hi {{name}}", params)).toBe("Hi Sam")
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(handler).toHaveBeenCalledWith("Hi {{name}}", params)
+  })
+
+  it("does not call the handler when the key exists", () => {
+    const handler = vi.fn()
+    setMissingKeyHandler(handler)
+
+    translate("hello")
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it("reports a missing key only once", () => {
+    const handler = vi.fn()
+    setMissingKeyHandler(handler)
+
+    translate("absent")
+    translate("absent")
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
+  it("stops calling the handler once it is removed", () => {
+    const handler = vi.fn()
+    setMissingKeyHandler(handler)
+    setMissingKeyHandler(undefined)
+
+    translate("absent")
+    expect(handler).not.toHaveBeenCalled()
   })
 })
 

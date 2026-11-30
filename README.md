@@ -65,6 +65,26 @@ setTranslation(arrayToTranslationObject(await api.get("/translations")))
 `getTranslations()` returns the current dictionary and `hasTranslation(key)`
 reports whether a key exists (case-insensitive).
 
+### Collecting missing keys
+
+`setMissingKeyHandler` registers a global callback, called once for each key
+missing from the dictionary, with the key and the params of the lookup. The
+rendering does not change: the key is still displayed as-is.
+
+```ts
+import { setMissingKeyHandler } from "react-mini-i18n"
+
+setMissingKeyHandler((key, params) => {
+  console.warn("Missing translation:", key, params)
+  // or queue it for your translations API
+})
+
+setMissingKeyHandler(undefined) // removes the handler
+```
+
+A key is reported once until the dictionary is replaced (`setTranslation`) or
+the key is added (`addTrans`), so re-renders do not flood the handler.
+
 ### Loading asynchronously
 
 `TranslationProvider` fetches the dictionary on mount and renders its children
