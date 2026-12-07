@@ -67,6 +67,26 @@ setTranslation({ terms: "Accept <terms>the terms</terms>" })
 A tag with no matching component (or never closed) is rendered as text. Tags
 may be nested one in another; self-closing tags are not supported.
 
+#### Allowed HTML
+
+An HTML translation is filtered before it is rendered, because the dictionary
+often comes from an API. Only `b`, `i`, `em`, `strong`, `br` and `a` are kept,
+`a` with its `href` and `title`. Any other tag is replaced by its content
+(`script`, `style`, `iframe`… are removed with it) and any other attribute is
+removed. A URL whose scheme is not `http`, `https`, `mailto` or `tel`
+(`javascript:`, `data:`…) is removed, so the link stays as plain text.
+
+`allowedTags` adds tags to that list, each with the attributes it may keep. A
+tag already in the list is replaced, so `a: ["href", "title", "target"]` must
+repeat the default attributes. Event handlers (`on…`) are removed even when
+listed, and `src` goes through the same URL check as `href`.
+
+```tsx
+<Trans allowedTags={{ p: ["class"], img: ["src", "alt"] }}>intro</Trans>
+```
+
+`defaultAllowedTags` holds the default list.
+
 ### Filling the dictionary
 
 ```ts
