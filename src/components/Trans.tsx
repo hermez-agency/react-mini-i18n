@@ -1,11 +1,9 @@
 import { ReactElement, ReactNode, useSyncExternalStore } from "react"
 import useTranslationContext from "@/provider/useTranslationContext"
-import translate, {
-  getTranslations,
-  subscribeTranslations,
-} from "@/translate"
+import translate, { getTranslations, subscribeTranslations } from "@/translate"
 import { escapeParams } from "@/escapeHtml"
 import { parseComponents } from "@/parseComponents"
+import { AllowedTags, defaultAllowedTags, sanitizeHtml } from "@/sanitizeHtml"
 
 export interface TransPropsInterface {
   params?: Record<string, any>
@@ -13,6 +11,11 @@ export interface TransPropsInterface {
   className?: string
   /** Elements that replace the named tags of the translation. */
   components?: Record<string, ReactElement>
+  /**
+   * Tags kept, on top of the default ones, when the translation is rendered as
+   * HTML, each with the attributes it may keep: `{ p: [], img: ["src", "alt"] }`.
+   */
+  allowedTags?: AllowedTags
 }
 
 export function Trans({
@@ -20,6 +23,7 @@ export function Trans({
   params,
   className,
   components,
+  allowedTags,
 }: TransPropsInterface) {
   const translateContext = useTranslationContext()
   // Re-render when the dictionary singleton changes (setTranslation, addTrans).
@@ -42,7 +46,13 @@ export function Trans({
     params ? escapeParams(params) : params
   )
   if (isValidHtml(htmlContent)) {
-    return <div dangerouslySetInnerHTML={{ __html: htmlContent }} />
+    // The dictionary often comes from an API: only the allowed tags and
+    // attributes of the translation reach the DOM.
+    const safeHtml = sanitizeHtml(htmlContent, {
+      ...defaultAllowedTags,
+      ...allowedTags,
+    })
+    return <div dangerouslySetInnerHTML={{ __html: safeHtml }} />
   }
   if (className) {
     return <span className={className}>{trans(children as string, params)}</span>

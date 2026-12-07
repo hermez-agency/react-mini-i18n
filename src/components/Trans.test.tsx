@@ -44,12 +44,12 @@ describe("Trans", () => {
   })
 
   it("renders a param injected into an HTML translation as text", () => {
-    setTranslation({ welcome: "<p>Hello <b>{{name}}</b></p>" })
+    setTranslation({ welcome: "<i>Hello <b>{{name}}</b></i>" })
     const name = '<img src="x" onerror="alert(1)"><script>alert(2)</script>'
     const { container } = render(<Trans params={{ name }}>welcome</Trans>)
 
     // The markup of the dictionary is kept…
-    expect(container.querySelector("p > b")?.textContent).toBe(name)
+    expect(container.querySelector("i > b")?.textContent).toBe(name)
     // …but the param adds no element of its own.
     expect(container.querySelector("img")).toBeNull()
     expect(container.querySelector("script")).toBeNull()
@@ -115,6 +115,115 @@ describe("Trans", () => {
       </TranslationContext.Provider>
     )
     expect(screen.getByText("From the context")).toBeInTheDocument()
+  })
+
+  describe("HTML allow-list", () => {
+    it("keeps the default tags and the href of a link", () => {
+      setTranslation({
+        rich: '<b>Read <a href="https://example.com/terms" title="Terms">the <em>terms</em></a><br><i>and</i> <strong>sign</strong></b>',
+      })
+      const { container } = render(<Trans>rich</Trans>)
+
+      const link = container.querySelector("b > a")
+      expect(link).toHaveAttribute("href", "https://example.com/terms")
+      expect(link).toHaveAttribute("title", "Terms")
+      expect(container.querySelector("a > em")).toHaveTextContent("terms")
+      expect(container.querySelector("br")).not.toBeNull()
+      expect(container.querySelector("i")).toHaveTextContent("and")
+      expect(container.querySelector("strong")).toHaveTextContent("sign")
+    })
+
+    it("removes a script tag and its content", () => {
+      setTranslation({ evil: "<b>Hi<script>window.__xss = true</script></b>" })
+      const { container } = render(<Trans>evil</Trans>)
+
+      expect(container.querySelector("script")).toBeNull()
+      expect(container.querySelector("b")?.textContent).toBe("Hi")
+    })
+
+    it("does not run an event handler of the dictionary", async () => {
+      const w = window as unknown as { __xss?: boolean }
+      delete w.__xss
+      setTranslation({
+        evil: '<b onmouseover="window.__xss = true">Hi <img src="x" onerror="window.__xss = true"><svg onload="window.__xss = true"></svg></b>',
+      })
+      const { container } = render(<Trans>evil</Trans>)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+
+      const bold = container.querySelector("b")
+      expect(bold).not.toHaveAttribute("onmouseover")
+      bold?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))
+      expect(container.querySelector("img, svg")).toBeNull()
+      expect(container.innerHTML).not.toMatch(/on(error|load|mouseover)/)
+      expect(w.__xss).toBeUndefined()
+    })
+
+    it("replaces a tag outside the list by its content", () => {
+      setTranslation({ text: '<b>A <span style="color:red">red</span> word</b>' })
+      const { container } = render(<Trans>text</Trans>)
+
+      expect(container.querySelector("span")).toBeNull()
+      expect(container.querySelector("b")?.textContent).toBe("A red word")
+    })
+
+    it("removes the attributes outside the list", () => {
+      setTranslation({
+        link: '<a href="/terms" style="position:fixed" target="_blank" class="x">Terms</a>',
+      })
+      const { container } = render(<Trans>link</Trans>)
+
+      const link = container.querySelector("a")
+      expect(link?.getAttributeNames()).toEqual(["href"])
+    })
+
+    it.each([
+      "javascript:alert(1)",
+      "JavaScript:alert(1)",
+      " javascript:alert(1)",
+      "java\tscript:alert(1)",
+      "javascript&#58;alert(1)",
+      "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==",
+      "vbscript:msgbox(1)",
+    ])("neutralizes the href %s", (href) => {
+      setTranslation({ link: `<a href="${href}">Click</a>` })
+      const { container } = render(<Trans>link</Trans>)
+
+      const link = container.querySelector("a")
+      expect(link).toHaveTextContent("Click")
+      expect(link).not.toHaveAttribute("href")
+    })
+
+    it.each([
+      "https://example.com",
+      "http://example.com",
+      "/terms",
+      "#top",
+      "mailto:a@b.c",
+      "tel:+33100000000",
+    ])("keeps the href %s", (href) => {
+      setTranslation({ link: `<a href="${href}">Click</a>` })
+      const { container } = render(<Trans>link</Trans>)
+
+      expect(container.querySelector("a")).toHaveAttribute("href", href)
+    })
+
+    it("extends the list with allowedTags", () => {
+      setTranslation({
+        text: '<p class="lead">Hello <u>you</u> <img src="javascript:alert(1)" alt="x" onerror="alert(1)"></p>',
+      })
+      const { container } = render(
+        <Trans allowedTags={{ p: ["class"], img: ["src", "alt", "onerror"] }}>
+          text
+        </Trans>
+      )
+
+      expect(container.querySelector("p")).toHaveClass("lead")
+      // The default tags are still allowed, the others are still removed…
+      expect(container.querySelector("u")).toBeNull()
+      // …and an extended tag keeps neither a handler nor an unsafe URL.
+      const img = container.querySelector("img")
+      expect(img?.getAttributeNames()).toEqual(["alt"])
+    })
   })
 
   describe("components", () => {
